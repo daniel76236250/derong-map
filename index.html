@@ -176,7 +176,7 @@ main{position:relative;min-height:0}
 .weeks{background:var(--surface);border-radius:14px;padding:14px 12px 10px;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;align-items:end;height:170px}
 .wk{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
 .wk b{font-size:.74rem;font-weight:700}
-.wk i{display:block;width:100%;max-width:34px;background:var(--done);border-radius:6px 6px 2px 2px;min-height:2px;margin:3px 0 5px}
+.wk i{display:block;width:100%;max-width:34px;background:#1C7ED6;border-radius:6px 6px 2px 2px;min-height:2px;margin:3px 0 5px}
 .wk span{font-size:.68rem;color:var(--soft);white-space:nowrap}
 .wk small{font-size:.66rem;color:var(--soft);white-space:nowrap}
 .names{display:flex;flex-wrap:wrap;gap:6px}
@@ -233,6 +233,14 @@ main{position:relative;min-height:0}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pending{background:#3A2A12;color:#FFD9A8;border-color:#5A4020} :root:not([data-theme="light"]) .gchip{background:#2A1F3D;color:#D9C6F5}}
 :root[data-theme="dark"] .pending{background:#3A2A12;color:#FFD9A8;border-color:#5A4020}
 :root[data-theme="dark"] .gchip{background:#2A1F3D;color:#D9C6F5}
+/* ---------- 第四版：投遞紀錄搜尋 ---------- */
+.recsearch{display:flex;align-items:center;gap:8px;background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:2px 6px 2px 14px;margin-bottom:8px}
+.recsearch:focus-within{border-color:var(--pick)}
+.recsearch svg{width:20px;height:20px;color:var(--soft);flex:none}
+.recsearch input{flex:1;min-width:0;border:0;background:transparent;padding:12px 4px;font-size:1rem;outline:none}
+.recsearch input::-webkit-search-cancel-button{display:none}
+.recclear{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:var(--sunk);color:var(--soft);font-size:.9rem}
+.rec-hit{font-size:.84rem;color:var(--soft);margin:0 2px 8px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (min-width:760px){ .kpis{grid-template-columns:repeat(4,1fr)} #statsView > div{max-width:720px;margin:0 auto} }
 </style>
@@ -275,9 +283,9 @@ main{position:relative;min-height:0}
         <button id="zOut" aria-label="縮小">－</button>
       </div>
       <div class="legend" id="legend">
-        <span><i style="background:var(--none)"></i>未投遞</span>
-        <span><i style="background:var(--done)"></i>已投遞</span>
-        <span><i style="background:var(--redo)"></i>需補發</span>
+        <span><i style="background:var(--none)"></i>尚未投遞</span>
+        <span><i style="background:var(--done)"></i>全部投遞完畢</span>
+        <span><i style="background:var(--redo)"></i>部分投遞，仍待補發</span>
       </div>
       <div class="tools" id="tools" hidden role="group" aria-label="選取工具">
         <button id="tMove" aria-pressed="true">
@@ -390,8 +398,8 @@ SEGS.forEach(s=>{ for(let cx=Math.floor(s.bb[0]/CELL);cx<=Math.floor(s.bb[2]/CEL
 const TILES=DATA.tiles.map(t=>({x0:t[0]*256,y0:t[1]*256,src:"data:image/webp;base64,"+t[2],img:null,ok:false}));
 const ALLBB=[Math.min(...REG.map(r=>r.bb[0])),Math.min(...REG.map(r=>r.bb[1])),Math.max(...REG.map(r=>r.bb[2])),Math.max(...REG.map(r=>r.bb[3]))];
 
-const ST={ none:{label:"未投遞",color:"#93A1AE"}, done:{label:"已投遞",color:"#00A651"}, redo:{label:"需補發",color:"#FF7A00"} };
-const FORM_ST=[["done","已經投遞完"],["redo","沒發完，之後要補發"]];
+const ST={ none:{label:"尚未投遞",color:"#93A1AE"}, done:{label:"全部投遞完畢",color:"#00A651"}, redo:{label:"部分投遞，仍待補發",color:"#FF7A00"} };
+const FORM_ST=[["done","全部投遞完畢"],["redo","部分投遞，仍待補發"]];
 const PICK="#7A3FC4";
 
 /* ============ 狀態 ============ */
@@ -496,9 +504,11 @@ function draw(){
     lists.forEach(([hw,l])=>strokeSet(l,ST[st].color,w(hw)));
   });
   // 選取中／查看中的街道
-  const hl=S.mode==="pick"?S.sel:S.hi;
-  if(hl&&hl.size){ const list=[]; hl.forEach(id=>{ const s=BYID.get(id); if(s&&vis(s)) list.push(s); });
-    strokeSet(list,"#FFFFFF",Math.max(9*m,5.5)); strokeSet(list,PICK,Math.max(5.5*m,3.2)); }
+  if(S.mode==="pick"&&S.sel.size){ const list=[]; S.sel.forEach(id=>{ const s=BYID.get(id); if(s&&vis(s)) list.push(s); });
+    strokeSet(list,"#FFFFFF",Math.max(9*m,5.5)); strokeSet(list,PICK,Math.max(5.5*m,3.2)); }           // 選街道回報時才用紫色
+  else if(S.mode!=="pick"&&S.hi&&S.hi.size){ const list=[]; S.hi.forEach(id=>{ const s=BYID.get(id); if(s&&vis(s)) list.push(s); });
+    strokeSet(list,"#16283A",Math.max(15*m,10)); strokeSet(list,"#FFFFFF",Math.max(11.5*m,7.5));         // 深色外框＋白邊，讓它跳出來
+    [["none","#5C7087"],["redo",ST.redo.color],["done",ST.done.color]].forEach(([st,c])=>strokeSet(list.filter(s=>s.st===st),c,Math.max(7*m,4.8))); }
   if(S.tapped&&S.mode==="view"){ strokeSet([S.tapped],"#FFE14D",Math.max(11*m,7)); strokeSet([S.tapped],ST[S.tapped.st].color==="#93A1AE"?"#34506C":ST[S.tapped.st].color,Math.max(5*m,3)); }
   // 畫線預覽
   if(stroke&&stroke.length>1){ ctx.beginPath(); tracePts(stroke); const closed=isClosed(stroke);
@@ -790,11 +800,11 @@ function renderStats(){
   REG.forEach(r=>{ const s=R[r.i], left=s.total-finished(s), open=S.openReg===r.i;
     h+=`<div class="reg"><div class="reg-top"><h3>${esc(r.name)}</h3><b>${pctOf(finished(s),s.total)}%</b></div>
       <div class="pbar">${[["done","var(--done)"],["redo","var(--redo)"]].map(([k,c])=>`<span style="width:${s.total?s[k]/s.total*100:0}%;background:${c}"></span>`).join("")}</div>
-      <p class="reg-km">已投遞 ${km(s.done)} 公里${s.redo?`，需補發 ${km(s.redo)} 公里`:""}，還剩 ${km(left)} 公里（全區 ${km(s.total)} 公里）</p>
+      <p class="reg-km">已投遞 ${km(s.done)} 公里${s.redo?`，仍待補發 ${km(s.redo)} 公里`:""}，還剩 ${km(left)} 公里（全區 ${km(s.total)} 公里）</p>
       <div class="reg-nums"><div><b>${num(s.outings)}</b>次</div><div><b>${num(s.people)}</b>人次</div><div><b>${num(s.flyers)}</b>張</div></div>
       <div class="reg-acts"><button class="btn ghost small" data-todo="${r.i}">${open?"收起清單":"還沒發的街道"}</button><button class="btn ghost small" data-goreg="${r.i}">在地圖上看</button></div>`;
     if(open){ const list=todoList(r.i); TODO_CACHE[r.i]=list;
-      h+=`<div class="todo">${list.length?`<p>${s.last?`最近一次：${md(s.last)}。`:""}還有 ${list.length} 條街沒發完，由長到短排列。點街名會在地圖上標出來。</p><ul>${list.slice(0,60).map((x,i)=>`<li><button data-street="${r.i}:${i}">${esc(x[0])}<em>${x[1].redo?"需補發 ":""}${lenText(x[1].len)}</em></button></li>`).join("")}</ul>${list.length>60?`<p style="margin-top:8px">還有 ${list.length-60} 條較短的街道沒有列出。</p>`:""}`:`<p>這個大區的街道都處理完了。</p>`}</div>`; }
+      h+=`<div class="todo">${list.length?`<p>${s.last?`最近一次：${md(s.last)}。`:""}還有 ${list.length} 條街沒發完，由長到短排列。點街名會在地圖上標出來。</p><ul>${list.slice(0,60).map((x,i)=>`<li><button data-street="${r.i}:${i}">${esc(x[0])}<em>${x[1].redo?"仍待補發 ":""}${lenText(x[1].len)}</em></button></li>`).join("")}</ul>${list.length>60?`<p style="margin-top:8px">還有 ${list.length-60} 條較短的街道沒有列出。</p>`:""}`:`<p>這個大區的街道都處理完了。</p>`}</div>`; }
     h+=`</div>`; });
   h+=`</div>`;
   // 每週
@@ -809,17 +819,14 @@ function renderStats(){
   // 紀錄
   const recs=os.slice().reverse();
   h+=`<div class="sec"><h2>投遞紀錄<small>共 ${recs.length} 筆</small></h2>`;
+  h+=`<div class="recsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input id="recQ" type="search" enterkeyhint="search" autocomplete="off" placeholder="搜尋名字、街道、大區、日期或備註" value="${esc(S.recQ||"")}" aria-label="搜尋投遞紀錄"><button id="recClear" class="recclear" aria-label="清除搜尋"${S.recQ?"":" hidden"}>✕</button></div><p class="rec-hit" id="recHit" hidden></p><div id="recList"></div>`;
   if(!recs.length) h+=`<div class="empty">還沒有任何紀錄。<br>出去投遞後，按下方的「回報投遞」，這裡就會開始累積統計。</div>`;
-  recs.slice(0,S.recShown).forEach(o=>{ const st=ST[o.status];
-    h+=`<div class="rec"><div class="rec-top"><b>${md(o.date)}　${esc(REG[o.region].name)}${o.pending?` <em style="color:var(--redo);font-style:normal;font-size:.8rem">待送出</em>`:""}</b><span>${num(o.flyers)} 張</span></div>
-      <p class="who">${o.pc} 人${o.people.length?"："+esc(o.people.join("、")):""}</p>
-      <p>${o.segs.length} 段街道，約 ${lenText(o.len)}${o.status!=="done"?`，標記為「${st.label}」`:""}${o.note?`<br>備註：${esc(o.note)}`:""}</p>
-      <div class="rec-acts"><button class="btn ghost small" data-show="${esc(o.id)}">在地圖上看</button>${S.isOwner&&!o.pending?`<button class="btn danger small" data-del="${esc(o.id)}">刪除</button>`:""}</div></div>`; });
-  if(recs.length>S.recShown) h+=`<button class="btn ghost more" data-more="1">顯示更多紀錄</button>`;
   if(recs.length) h+=`<button class="btn ghost more" data-csv="1" style="margin-top:10px">下載紀錄（Excel 可開啟的 CSV 檔）</button>`;
   h+=`</div>`;
   if(API) h+=`<div class="sec" style="text-align:center">${S.isOwner?`<button class="btn ghost small" data-admin="out">登出管理者</button>`:`<button class="btn ghost small" data-admin="in">管理者登入</button>`}</div>`;
-  $("stats").innerHTML=h;
+  const af=document.activeElement&&document.activeElement.id==="recQ", caret=af?document.activeElement.selectionStart:0;
+  $("stats").innerHTML=h; renderRecs();
+  if(af){ const inp=$("recQ"); if(inp){ inp.focus(); try{ inp.setSelectionRange(caret,caret); }catch(_){} } }
 }
 $("stats").onclick=async e=>{
   const b=e.target.closest("button"); if(!b) return; const d=b.dataset;
@@ -838,7 +845,7 @@ $("stats").onclick=async e=>{
     try{ const j=await apiPost({action:"checkAdmin",admin:pw}); if(j&&j.ok){ S.admin=pw; S.isOwner=true; try{ sessionStorage.setItem("dr5-admin",pw); }catch(_){} renderStats(); toast("已登入管理者，紀錄旁會出現刪除按鈕"); } else toast("管理密碼不正確"); }catch(err){ toast("連線失敗，請再試一次"); } }
   else if(d.admin==="out"){ adminOut(); toast("已登出管理者"); }
 
-  else if(d.more){ S.recShown+=30; renderStats(); }
+  else if(d.more){ S.recShown+=30; renderRecs(); }
   else if(d.csv){ exportCsv(); }
 };
 async function exportCsv(){
@@ -1090,6 +1097,33 @@ $("doneClose").onclick=()=>closeSheets();
 
 /* 測試用：讓自動測試讀得到狀態（不影響使用） */
 window.__DR={ S, view:()=>({...T}), trackSegs, parseAddr, findAddr };
+
+
+
+/* ============ 投遞紀錄搜尋 ============ */
+function recText(o){
+  if(o._q) return o._q;
+  const streets=[...new Set(o.segs.map(id=>{ const s=BYID.get(id); return s?s.name:""; }).filter(Boolean))], p=o.date.split("-");
+  return o._q=[o.date, Number(p[1])+"/"+Number(p[2]), p[0]+"/"+Number(p[1])+"/"+Number(p[2]), REG[o.region].name, o.people.join(" "), o.note,
+    ST[o.status].label, o.status==="redo"?"沒發完 補發 需補發 部分投遞":"發完 已投遞 全部投遞", streets.join(" "), o.flyers+"張"].join(" ").toLowerCase();
+}
+function renderRecs(){
+  const box=$("recList"); if(!box) return;
+  const q=FWN(S.recQ||"").trim().toLowerCase(), toks=q?q.split(/\s+/):[];
+  const all=S.outings.slice().reverse(), list=toks.length?all.filter(o=>{ const t=recText(o); return toks.every(k=>t.indexOf(k)>=0); }):all;
+  const hit=$("recHit"); hit.hidden=!toks.length; hit.textContent=list.length?`找到 ${list.length} 筆`:"找不到符合的紀錄，換個關鍵字試試";
+  const clr=$("recClear"); if(clr) clr.hidden=!toks.length;
+  let h="";
+  list.slice(0,S.recShown).forEach(o=>{ const st=ST[o.status];
+    h+=`<div class="rec"><div class="rec-top"><b>${md(o.date)}　${esc(REG[o.region].name)}${o.pending?` <em style="color:var(--redo);font-style:normal;font-size:.8rem">待送出</em>`:""}</b><span>${num(o.flyers)} 張</span></div>
+      <p class="who">${o.pc} 人${o.people.length?"："+esc(o.people.join("、")):""}</p>
+      <p>${o.segs.length} 段街道，約 ${lenText(o.len)}${o.status!=="done"?`，標記為「${st.label}」`:""}${o.note?`<br>備註：${esc(o.note)}`:""}</p>
+      <div class="rec-acts"><button class="btn ghost small" data-show="${esc(o.id)}">在地圖上看</button>${S.isOwner&&!o.pending?`<button class="btn danger small" data-del="${esc(o.id)}">刪除</button>`:""}</div></div>`; });
+  if(list.length>S.recShown) h+=`<button class="btn ghost more" data-more="1">顯示更多紀錄</button>`;
+  box.innerHTML=h;
+}
+$("stats").addEventListener("input",e=>{ if(e.target.id==="recQ"){ S.recQ=e.target.value; S.recShown=20; renderRecs(); } });
+$("stats").addEventListener("click",e=>{ if(e.target.closest("#recClear")){ S.recQ=""; const inp=$("recQ"); if(inp){ inp.value=""; inp.focus(); } renderRecs(); } });
 
 init();
 })();
